@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eclipse Brigadeiros</title>
+<meta name="theme-color" content="#FBF6F1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eclipse">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/icone-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  // Tema antes de desenhar, para não piscar.
+  (function () {
+    var t = null; try { t = localStorage.getItem('eclipse-tema'); } catch (e) {}
+    if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+    document.documentElement.dataset.tema = t;
+  })();
+</script>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="app">
+  <div class="carregando"><img src="img/lua.png" alt="" class="lua-gira"><p>Carregando…</p></div>
+</div>
+<div id="camada"></div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Só os e-mails liberados (os mesmos do PERMITIDOS em config.js) leem e gravam.
+    function liberado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['joaopcostaferreira@gmail.com', 'carolynesilva.ap@gmail.com'];
+    }
+    match /{colecao}/{id} {
+      allow read, write: if liberado()
+        && colecao in ['clientes', 'categorias', 'sabores', 'encomendas'];
+    }
+  }
+}
