@@ -3,8 +3,9 @@ import * as C from './calc.js';
 import { somar, novoId } from './store.js';
 import { doce, caixaSrc, prodSvg, iconePeloNome } from './arte.js';
 import { ETAPAS } from './migrar.js';
-import { $, $$, esc, brl, num, r2, decFixo, hoje, fNum, fCurta, fLonga, fPeso, fQtd, pct, normal, plural, relativo, diasAte, dataOk, I, S, ctx, contas, CORES, corHex, swatch, titulo, catsOrdenadas, porNome, por, mudar, apagar, gravar, aviso, abrirModal, confirmar, travado, vazio, passo, campo, inpR$, bandeja, copiar, linkZap } from './base.js';
+import { $, $$, esc, brl, num, r2, decFixo, hoje, fNum, fCurta, fLonga, fPeso, fQtd, pct, normal, plural, relativo, diasAte, dataOk, I, S, ctx, contas, CORES, corHex, swatch, titulo, catsOrdenadas, persOrdenadas, porNome, por, mudar, apagar, gravar, aviso, abrirModal, confirmar, travado, vazio, passo, campo, inpR$, bandeja, copiar, linkZap } from './base.js';
 import { fCompra, escolherItem, etapasCom, marcarEtapa, temQtd } from './mercado.js';
+import { fPers } from './cadastro.js';
 
 const IC_ETAPA = { orcamento: I.nota, sinal: I.sinal, compra: I.mercado, massa: I.panela, enrolar: I.enrolar, embalar: I.caixa, entrega: I.moto };
 const achar = (id) => S.encomendas.find((e) => e.id === id);
@@ -55,6 +56,7 @@ export function vEncomenda(id) {
           ${doces.length || e.caixas?.length ? '' : '<p class="suave sem">Nenhum doce ainda. Toque em Editar.</p>'}
           <ul class="doces-lista">${doces.map((i) => `<li>${doce(i.nome, '', formaCor(e.cores))}<span><strong>${esc(i.nome)}</strong><small>${brl(i.precoUnit)} cada</small></span><em>${num(i.qtd)}×</em><b>${brl(num(i.qtd) * num(i.precoUnit))}</b></li>`).join('')}
           ${(e.caixas || []).map((x) => `<li>${`<img class="cx-mini" src="${caixaSrc(num(x.un), nomesCaixa(x), formaCor(e.cores))}" alt="">`}<span><strong>Caixinha de ${num(x.un)}</strong><small>${esc((x.sabores || []).map((s) => `${num(s.qtd)} ${s.nome}`).join(', ') || 'sabores a combinar')}</small></span><em>${num(x.qtd)}×</em><b>${brl(num(x.qtd) * C.valorCaixa(x))}</b></li>`).join('')}
+          ${(e.pers || []).map((p) => { const k = C.contaPers(p, c.qtd); return `<li>${doce(p.nome)}<span><strong>${esc(p.nome)}</strong><small>em ${plural(k.qtd, 'doce', 'doces')} · ${brl(p.valor)} a cada ${num(p.cada)}</small></span><em></em><b>${brl(k.valor)}</b></li>`; }).join('')}
           ${(e.extras || []).map((x) => `<li>${prodSvg(S.prod[x.produtoId]?.icone || iconePeloNome(x.desc, 'encomenda'))}<span><strong>${esc(x.desc || 'Extra')}</strong><small>${x.produtoId ? 'do supermercado' : num(x.custo) ? `custo ${brl(x.custo)}` : ''}</small></span><em>${x.produtoId ? `${num(x.qtd)}×` : ''}</em><b>${num(x.cobrado) ? brl(x.cobrado) : '—'}</b></li>`).join('')}</ul>
           ${e.cores?.length ? `<div class="chips-cor">${e.cores.map((k) => `<span>${swatch(k)}${esc(k)}</span>`).join('')}</div>` : ''}
           ${c.peso ? `<p class="dica">${fPeso(c.peso)} de massa no total</p>` : ''}${e.obs ? `<p class="obs">${esc(e.obs)}</p>` : ''}</div>
@@ -213,6 +215,8 @@ export function snap(i, data) {
   const s = S.sab[i.saborId]; if (!s) return i; const c = S.cat[s.categoriaId];
   return Object.assign(i, { nome: s.nome, categoriaId: s.categoriaId || '', categoriaNome: c?.nome || '', adicional: !!c?.adicional, pesoG: num(s.pesoG), precoUnit: C.vigente(c?.precos, data) ?? 0, custoUnit: r2(C.custoSabor(s, S.prod, data) || 0) });
 }
+// Personalização guarda na encomenda o preço do dia do pedido.
+const snapPers = (p, data) => { const x = S.pers[p.persId]; return x ? Object.assign(p, { nome: x.nome, cada: num(x.cada) || 1, valor: C.vigente(x.precos, data) ?? 0 }) : p; };
 // Grade visual de sabores, por categoria. Toca e já entra; pode escolher vários.
 export function escolherSabores({ marcados = [], adicionais = true, aoEscolher }) {
   const sel = new Set(marcados); let q = '';
@@ -227,16 +231,20 @@ const repartir = (cx) => { const n = cx.sabores.length; if (!n) return; const b 
 
 export function fEncomenda(base = {}) {
   const ed = !!base.id;
-  const F = JSON.parse(JSON.stringify({ clienteId: '', titulo: '', dataRecebida: hoje(), dataEntrega: '', horaEntrega: '', cores: [], itens: [], caixas: [], extras: [], desconto: '', obs: '', entregue: false, ...base }));
+  const F = JSON.parse(JSON.stringify({ clienteId: '', titulo: '', dataRecebida: hoje(), dataEntrega: '', horaEntrega: '', cores: [], itens: [], caixas: [], pers: [], extras: [], desconto: '', obs: '', entregue: false, ...base }));
   F.extras = F.extras.map((x) => ({ ...x, custo: x.produtoId ? 0 : decFixo(x.custo), cobrado: num(x.cobrado) ? decFixo(x.cobrado) : '' })); F.desconto = num(F.desconto) ? decFixo(F.desconto) : '';
-  F.caixas = F.caixas.map((x) => ({ ...x, precoCaixa: decFixo(x.precoCaixa) }));
+  F.caixas = F.caixas.map((x) => ({ ...x, precoCaixa: decFixo(x.precoCaixa) })); F.pers = F.pers.map((p) => ({ ...p, qtd: num(p.qtd) || '' }));
   const novo = { nome: '', telefone: '' }; let coresAbertas = false;
   const limpa = () => ({
     itens: F.itens.filter((i) => num(i.qtd) > 0).map((i) => ({ saborId: i.saborId || '', nome: i.nome || '', categoriaId: i.categoriaId || '', categoriaNome: i.categoriaNome || '', adicional: !!i.adicional, qtd: num(i.qtd), precoUnit: num(i.precoUnit), custoUnit: num(i.custoUnit), pesoG: num(i.pesoG) })),
     caixas: F.caixas.filter((c) => num(c.qtd) > 0).map((c) => ({ caixinhaId: c.caixinhaId || '', un: num(c.un), qtd: num(c.qtd), modo: c.modo === 'soma' ? 'soma' : 'fechado', precoCaixa: r2(num(c.precoCaixa)), produtoId: c.produtoId || '', sabores: (c.sabores || []).filter((s) => num(s.qtd) > 0).map((s) => ({ saborId: s.saborId || '', nome: s.nome || '', categoriaId: s.categoriaId || '', qtd: num(s.qtd), precoUnit: num(s.precoUnit), custoUnit: num(s.custoUnit), pesoG: num(s.pesoG) })) })),
+    pers: F.pers.map((p) => ({ persId: p.persId || '', nome: p.nome || '', cada: num(p.cada) || 1, valor: r2(num(p.valor)), qtd: num(p.qtd) })),
     extras: F.extras.filter((x) => x.produtoId ? num(x.qtd) > 0 : (String(x.desc).trim() || num(x.custo) || num(x.cobrado))).map((x) => ({ desc: String(x.desc || '').trim(), produtoId: x.produtoId || '', qtd: x.produtoId ? num(x.qtd) : 0, custo: x.produtoId ? 0 : r2(num(x.custo)), cobrado: r2(num(x.cobrado)), pago: x.pago || '' })),
     desconto: r2(num(F.desconto)),
   });
+  const totalDoces = () => C.contas({ id: '__q', itens: F.itens, caixas: F.caixas }, { ...ctx(), plano: null, movs: [] }).qtd;
+  const txtPers = (p, tot) => { const k = C.contaPers(p, tot); return `${brl(k.valor)}${num(p.qtd) > tot && tot ? ` · <span class="vermelho-t">a encomenda tem ${tot}</span>` : ''}`; };
+  const persLinhas = () => { const tot = totalDoces(); F.pers.forEach((p, n) => { const a = $(`#fz-${n}`, m), q = $(`#zq-${n}`, m); if (a) a.innerHTML = txtPers(p, tot); if (q) q.placeholder = tot ? `todos (${tot})` : 'todos'; }); };
   const corpo = () => {
     const clis = [...S.clientes].sort(porNome); const forma = formaCor(F.cores);
     return `<div class="grupo">
@@ -255,6 +263,9 @@ export function fEncomenda(base = {}) {
           ${(x.sabores || []).map((s, k) => `<div class="fc-sab">${doce(s.nome)}<span>${esc(s.nome)}</span>${passo('cs', `${n}.${k}`, num(s.qtd), s.nome)}</div>`).join('')}
           <div class="fc-pe"><button type="button" class="btn peq" data-m="cx-sab" data-i="${n}">${I.mais} Sabores</button><small class="${usados === num(x.un) || !usados ? 'suave' : 'vermelho-t'}">${usados} de ${num(x.un)} em cada caixinha</small></div></div></div>`; }).join('')}
       </div>
+      <div class="grupo"><div class="g-topo"><b>Personalização</b></div>
+        <div class="chips pers">${persOrdenadas().filter((p) => p.ativo !== false && !F.pers.some((x) => x.persId === p.id)).map((p) => `<button type="button" class="chip" data-m="pers" data-id="${esc(p.id)}">${doce(p.nome)}${esc(p.nome)}</button>`).join('')}<button type="button" class="chip" data-m="pers-nova">${I.mais} Nova</button></div>
+        ${F.pers.map((p, n) => `<div class="f-doce">${doce(p.nome)}<span class="fd-n"><strong>${esc(p.nome)}</strong><small id="fz-${n}" class="v"></small><small>${brl(p.valor)} a cada ${num(p.cada)}</small></span><label class="em-q">Quantos doces<input id="zq-${n}" data-pers="${n}" type="text" inputmode="numeric" value="${esc(p.qtd)}" autocomplete="off" maxlength="5"></label><button type="button" class="x-btn" data-m="pers-del" data-i="${n}" aria-label="Tirar ${esc(p.nome)}">${I.x}</button></div>`).join('')}</div>
       <div class="grupo"><div class="g-topo"><b>Outros gastos</b></div>
         ${F.extras.map((x, n) => `<div class="f-extra">${prodSvg(S.prod[x.produtoId]?.icone || iconePeloNome(x.desc, 'encomenda'))}
           ${x.produtoId ? `<strong>${esc(x.desc)}<small>${precoUnTxt(x.produtoId)}</small></strong><label>Quantos<input data-ex="${n}" data-k="qtd" id="xq-${n}" inputmode="numeric" value="${esc(x.qtd)}" autocomplete="off" maxlength="6"></label>` : `<label class="fx-nome">Nome<input data-ex="${n}" data-k="desc" id="xd-${n}" value="${esc(x.desc)}" autocomplete="off" maxlength="80"></label><label>Custo<input data-ex="${n}" data-k="custo" id="xc-${n}" inputmode="decimal" value="${esc(x.custo)}" placeholder="0,00" autocomplete="off" ${x.pago ? 'readonly title="Já foi pago no Financeiro"' : ''}></label>`}
@@ -274,6 +285,7 @@ export function fEncomenda(base = {}) {
     const x = { ...ctx(), encomendas: [...S.encomendas.filter((y) => y.id !== base.id), d] }; x.plano = C.planejar(x);
     const c = C.contas({ ...d, baixa: null }, x);
     $('#f-res', m).innerHTML = `<b>${brl(c.venda)}</b>${plural(c.qtd, 'doce', 'doces')}${c.incompleto || !c.qtd ? '' : ` · <span class="${c.lucro < 0 ? 'vermelho-t' : 'verde-t'}">lucro ${brl(c.lucro)}</span>`}`;
+    persLinhas();
     const t = $('#f-qt', m); if (t) t.textContent = c.qtd ? `${c.qtd} doces${c.peso ? ` · ${fPeso(c.peso)}` : ''}` : '';
   };
   const de = () => { const el = $('.modal-corpo', m), y = el.scrollTop; el.innerHTML = corpo(); el.scrollTop = y; resumo(); };
@@ -284,6 +296,7 @@ export function fEncomenda(base = {}) {
     if (d.nc) novo[d.nc] = el.value;
     if (d.item) { const i = F.itens[+d.item]; i.qtd = el.value.replace(/\D/g, ''); $(`#fd-${d.item}`, m).textContent = brl(num(i.qtd) * num(i.precoUnit)); }
     if (d.cx) { const x = F.caixas[+d.cx]; x[d.k] = d.k === 'qtd' ? el.value.replace(/\D/g, '') : el.value; $(`#fc-${d.cx}`, m).textContent = brl(num(x.qtd) * C.valorCaixa({ ...x, precoCaixa: num(x.precoCaixa) })); }
+    if (d.pers) F.pers[+d.pers].qtd = el.value = el.value.replace(/\D/g, '');
     if (d.ex) F.extras[+d.ex][d.k] = el.value;
     resumo();
   });
@@ -291,7 +304,7 @@ export function fEncomenda(base = {}) {
     const el = ev.target, d = el.dataset;
     if (d.f === 'entregue') F.entregue = el.checked;
     else if (d.f === 'clienteId') { F.clienteId = el.value; de(); if (el.value === '__novo') $('#f-nn', m).focus(); }
-    else if (d.f === 'dataRecebida') { F.dataRecebida = dataOk(el.value) ? el.value : hoje(); F.itens.forEach((i) => snap(i, F.dataRecebida)); F.caixas.forEach((x) => x.sabores.forEach((s) => snap(s, F.dataRecebida))); de(); aviso('Preços do dia do pedido'); }
+    else if (d.f === 'dataRecebida') { F.dataRecebida = dataOk(el.value) ? el.value : hoje(); F.itens.forEach((i) => snap(i, F.dataRecebida)); F.caixas.forEach((x) => x.sabores.forEach((s) => snap(s, F.dataRecebida))); F.pers.forEach((p) => snapPers(p, F.dataRecebida)); de(); aviso('Preços do dia do pedido'); }
   });
   m.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); if (ev.target.id === 'f-cor') $('[data-m="cor-add"]', m).click(); else ev.target.blur(); } });
   m.addEventListener('click', async (ev) => {
@@ -303,6 +316,9 @@ export function fEncomenda(base = {}) {
     if (a === 'cx-del') { F.caixas.splice(n, 1); de(); }
     if (a === 'cx-sab') saboresDaCaixa(n);
     if (a === 'cs-mais' || a === 'cs-menos') { const [i, k] = b.dataset.i.split('.').map(Number); const x = F.caixas[i], s = x.sabores[k]; const tot = x.sabores.reduce((t, y) => t + num(y.qtd), 0); if (a === 'cs-mais') { if (tot >= num(x.un)) return aviso(`Já tem ${x.un} doces nesta caixinha`); s.qtd = num(s.qtd) + 1; } else { s.qtd = num(s.qtd) - 1; if (s.qtd <= 0) x.sabores.splice(k, 1); } de(); }
+    if (a === 'pers' && S.pers[b.dataset.id]) { F.pers.push(snapPers({ persId: b.dataset.id, qtd: '' }, F.dataRecebida)); de(); }
+    if (a === 'pers-nova') return fPers({}, (x) => { S.pers[x.id] = S.pers[x.id] || x; F.pers.push(snapPers({ persId: x.id, qtd: '' }, F.dataRecebida)); de(); });
+    if (a === 'pers-del') { F.pers.splice(n, 1); de(); }
     if (a === 'ex-item') return escolherItem({ grupo: 'encomenda', titulo: 'Itens para encomenda', aoEscolher: (id) => { const p = S.prod[id]; if (!p) return; F.extras.push({ desc: p.nome, produtoId: id, qtd: '1', custo: 0, cobrado: '' }); de(); $(`#xq-${F.extras.length - 1}`, m)?.select(); } });
     if (a === 'ex-novo') { F.extras.push({ desc: '', produtoId: '', qtd: 0, custo: '', cobrado: '' }); de(); $(`#xd-${F.extras.length - 1}`, m)?.focus(); }
     if (a === 'ex-del') { F.extras.splice(n, 1); de(); }
@@ -341,7 +357,7 @@ export function fEncomenda(base = {}) {
 const precoUnTxt = (pid) => { const p = S.prod[pid]; if (!p) return ''; const v = C.custoUn(p); return `${v ? `${brl(v)} cada` : 'sem preço'} · tem ${fQtd(temQtd(pid), p.un)}`; };
 function escolherCaixinha(fn) {
   const l = S.caixinhas.filter((c) => c.ativo !== false).sort((a, b) => num(a.un) - num(b.un));
-  if (!l.length) return aviso('Cadastre os tamanhos em Sabores › Caixinhas', true);
+  if (!l.length) return aviso('Cadastre os tamanhos em Doces › Caixinhas', true);
   const m = abrirModal({ titulo: 'Caixinha de quantos?', corpo: `<div class="cx-grade">${l.map((c) => `<button type="button" class="cx-op" data-id="${esc(c.id)}"><img src="${caixaSrc(num(c.un), Array.from({ length: num(c.un) }, (_, i) => ['Tradicional', 'Ninho', 'Morango', 'Beijinho'][i % 4]))}" alt=""><b>${num(c.un)}</b><small>${brl(C.vigente(c.precos) ?? 0)}${c.modo === 'soma' ? ' + doces' : ''}</small></button>`).join('')}</div>` });
   m.addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if (b) { m.fechar(); fn(S.cx[b.dataset.id]); } });
 }
@@ -354,6 +370,6 @@ export const acoes = {
   'etapa-del': (b) => { const e = aberta(); return gravar(mudar('encomendas', e.id, { etapas: e.etapas.filter((_, i) => i !== +b.dataset.i) })); },
   orcamento: () => fOrcamento(aberta().id), receber: () => fReceber(aberta().id), 'custo-var': () => fCustoVar(aberta().id),
   'enc-editar': () => fEncomenda(aberta()), 'enc-desfazer': () => desfazerEntrega(aberta()), 'enc-apagar': () => apagarEncomenda(aberta()),
-  'enc-repetir': () => { const e = aberta(); const { clienteId, titulo: t, cores, itens = [], caixas = [], extras = [], obs } = JSON.parse(JSON.stringify(e)); fEncomenda({ clienteId: S.cli[clienteId] ? clienteId : '', titulo: t, cores, obs, itens: itens.map((i) => snap(i, hoje())), caixas: caixas.map((x) => ({ ...x, precoCaixa: C.vigente(S.cx[x.caixinhaId]?.precos) ?? num(x.precoCaixa), sabores: (x.sabores || []).map((s) => snap(s, hoje())) })), extras: extras.map((x) => ({ ...x, pago: '' })) }); },
+  'enc-repetir': () => { const e = aberta(); const { clienteId, titulo: t, cores, itens = [], caixas = [], pers = [], extras = [], obs } = JSON.parse(JSON.stringify(e)); fEncomenda({ clienteId: S.cli[clienteId] ? clienteId : '', titulo: t, cores, obs, itens: itens.map((i) => snap(i, hoje())), caixas: caixas.map((x) => ({ ...x, precoCaixa: C.vigente(S.cx[x.caixinhaId]?.precos) ?? num(x.precoCaixa), sabores: (x.sabores || []).map((s) => snap(s, hoje())) })), pers: pers.map((p) => snapPers(p, hoje())), extras: extras.map((x) => ({ ...x, pago: '' })) }); },
 };
 export async function novaEtapa(nome) { const e = aberta(); if (!e) return; const l = [...(e.etapas || [])]; const j = l.findIndex((x) => x.tipo === 'entrega'); l.splice(j < 0 ? l.length : j, 0, { tipo: '', nome, feito: false, em: '' }); await gravar(mudar('encomendas', e.id, { etapas: l })); }

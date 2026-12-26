@@ -62,6 +62,13 @@ export function linhasDoces(e, cat = {}) {
 // Valor de uma caixinha: fechado, ou embalagem + soma dos doces.
 export const valorCaixa = (c) => r2(num(c.precoCaixa) + (c.modo === 'soma' ? (c.sabores || []).reduce((a, s) => a + num(s.qtd) * num(s.precoUnit), 0) : 0));
 
+// Personalização cobra por bloco de doces (ex.: R$ 5 a cada 25). Bloco começado conta inteiro. qtd 0 = todos os doces da encomenda.
+export function contaPers(p, total = 0) {
+  const qtd = num(p.qtd) || num(total);
+  const blocos = Math.ceil(qtd / (num(p.cada) || 1) - EPS);
+  return { qtd, blocos, valor: r2(blocos * num(p.valor)) };
+}
+
 // Custo digitado à mão, para sabor sem receita: vale o guardado na encomenda; se não tinha, o que está no cadastro.
 const custoMao = (l, ctx) => l.custoUnit || num(vigente(ctx.sab[l.saborId]?.custos)) || 0;
 
@@ -131,8 +138,9 @@ export function contas(e, ctx) {
   const vendaDoces = (e.itens || []).reduce((a, i) => a + num(i.qtd) * num(i.precoUnit), 0);
   const vendaCaixas = (e.caixas || []).reduce((a, c) => a + num(c.qtd) * valorCaixa(c), 0);
   const extrasCobrado = (e.extras || []).reduce((a, x) => a + num(x.cobrado), 0);
+  const vendaPers = (e.pers || []).reduce((a, p) => a + contaPers(p, qtd).valor, 0);
   const desconto = num(e.desconto);
-  const venda = r2(vendaDoces + vendaCaixas + extrasCobrado - desconto);
+  const venda = r2(vendaDoces + vendaCaixas + vendaPers + extrasCobrado - desconto);
 
   const plano = ctx.plano?.porEnc?.[e.id] || {};
   const custo = { doce: 0, encomenda: 0 };
@@ -159,7 +167,7 @@ export function contas(e, ctx) {
   const faltaItens = Object.values(plano).filter((a) => a.falta > EPS).length + (e.extras || []).filter((x) => !x.produtoId && num(x.custo) > 0 && !x.pago).length;
   const et = e.etapas || [];
   return {
-    qtd, peso, vendaDoces: r2(vendaDoces), vendaCaixas: r2(vendaCaixas), extrasCobrado: r2(extrasCobrado), desconto, venda,
+    qtd, peso, vendaDoces: r2(vendaDoces), vendaCaixas: r2(vendaCaixas), vendaPers: r2(vendaPers), extrasCobrado: r2(extrasCobrado), desconto, venda,
     ingredientes: r2(custo.doce + semReceita), embalagens: r2(custo.encomenda + custoExtras), variavel: r2(custoVar), vars,
     custo: custoTotal, lucro, margem: venda > 0 ? lucro / venda : 0,
     incompleto, semReceita: [...new Set(semRec.filter((l) => !custoMao(l, ctx)).map((l) => l.nome))], semPreco: [...semPreco],
@@ -284,6 +292,8 @@ export function textoOrcamento(e, ctx, op = {}) {
     bloco(`Caixinha com ${num(c.un)} doces`, `Quantidade: ${num(c.qtd)} caixinha${num(c.qtd) > 1 ? 's' : ''}`, ...(sab ? [`Em cada uma: ${sab}`] : []), `Valor proporcional: ${reais(num(c.qtd) * valorCaixa(c))}`);
   }
   if (adic) bloco(`Personalização — ${adicNomes.join(' e ')}`, `Valor adicional: ${reais(adic)}`);
+  const total = contas(e, ctx).qtd;
+  for (const p of e.pers || []) { const c = contaPers(p, total); if (c.valor) bloco(`Personalização — ${p.nome}`, `Quantidade: ${c.qtd} unidade${c.qtd > 1 ? 's' : ''}`, `Valor adicional: ${reais(c.valor)}`); }
   for (const x of e.extras || []) if (num(x.cobrado)) bloco(x.desc || 'Extra', `Valor: ${reais(x.cobrado)}`);
   if (num(e.desconto)) bloco('Desconto', `Valor: – ${reais(e.desconto)}`);
   L.pop();

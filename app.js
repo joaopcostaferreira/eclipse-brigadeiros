@@ -1,7 +1,7 @@
 // Eclipse Brigadeiros: casca do app, menu, rotas, início e agenda.
 import * as C from './calc.js';
 import { abrirStore, MODO_NUVEM, COLECOES } from './store.js';
-import { montarMigracao, VERSAO } from './migrar.js';
+import { montarMigracao, montarV3, VERSAO } from './migrar.js';
 import { prodSvg } from './arte.js';
 import { $, $$, esc, brl, hoje, iso, pISO, fLonga, fCurta, relativo, diasAte, iniciais, plural, maius, MESES, SEMANA, I, GOOGLE, S, UI, amb, indexar, contas, titulo, encsAbertas, gravar, falha, aviso, abrirModal, confirmar, vazio, bandeja, encCard, temaAtual, aplicarTema, fQtd } from './base.js';
 import * as enc from './encomenda.js';
@@ -128,7 +128,7 @@ function telaEntrar(erro = '') { $('#app').innerHTML = `<div class="entrar"><div
 async function migrarSePreciso() {
   if (S.migrando || S.prontos.size < COLECOES.length || S.daNuvem.size < COLECOES.length || S.config.some((c) => c.id === 'app' && c.versao >= VERSAO)) return;
   S.migrando = true; render();
-  try { await gravar(montarMigracao(S)); } catch (e) { console.error(e); aviso('Não deu para atualizar os dados. Abra de novo com internet.', true); return; }
+  try { await gravar(S.config.some((c) => c.id === 'app' && c.versao >= 2) ? montarV3(S) : montarMigracao(S)); } catch (e) { console.error(e); aviso('Não deu para atualizar os dados. Abra de novo com internet.', true); return; }
   S.migrando = false; renderJa();
 }
 let ouvindo = false, negado = '';

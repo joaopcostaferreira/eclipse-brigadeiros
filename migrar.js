@@ -1,7 +1,7 @@
-// Passa os dados da versão 1 para a 2, uma vez só. Os ids são fixos: rodar duas vezes não duplica nada.
+// Passa os dados de uma versão do app para a outra, uma vez só. Os ids são fixos: rodar duas vezes não duplica nada.
 import { contas, hoje, num, normal, r2 } from './calc.js';
 
-export const VERSAO = 2;
+export const VERSAO = 3;
 export const NAV_PADRAO = ['inicio', 'agenda', 'mercado', 'financeiro', 'estoque', 'clientes', 'sabores'];
 export const CONFIG_PADRAO = { versao: VERSAO, nav: NAV_PADRAO, sinalPct: 50, orcSinal: false, orcEntrega: false };
 
@@ -14,13 +14,26 @@ export const tipoEtapa = (x) => x.tipo || (ETAPAS.find(([, n]) => normal(n) === 
 // Itens que o João pediu. O tamanho da embalagem é o mais comum no mercado: dá para trocar em cada item.
 const PRODUTOS = [
   ['leite_condensado', 'Leite condensado', 'lata', 395, 'g'], ['creme_de_leite', 'Creme de leite', 'caixinha', 200, 'g'], ['leite_em_po', 'Leite em pó', 'leitepo', 400, 'g'],
-  ['leite_em_po_fino', 'Leite em pó fino', 'leitepo', 400, 'g'], ['chocolate_em_po', 'Chocolate em pó', 'pacote', 200, 'g'], ['coco_ralado', 'Coco ralado', 'coco', 100, 'g'],
+  ['leite_em_po_fino', 'Leite em pó fino', 'leitepofino', 400, 'g'], ['chocolate_em_po', 'Chocolate em pó', 'pacote', 200, 'g'], ['coco_ralado', 'Coco ralado', 'coco', 100, 'g'],
   ['leite_de_coco', 'Leite de coco', 'garrafa', 200, 'ml'], ['morango', 'Morango', 'morango', 250, 'g'], ['uva', 'Uva', 'uva', 500, 'g'], ['maracuja', 'Maracujá', 'maracuja', 1, 'un'],
-  ['mini_oreo', 'Mini Oreo', 'biscoito', 35, 'g'], ['oreo', 'Oreo', 'biscoito', 90, 'g'], ['amendoim', 'Amendoim', 'amendoim', 500, 'g'], ['granulado', 'Granulado', 'granulado', 150, 'g'],
+  ['mini_oreo', 'Mini Oreo', 'minioreo', 35, 'g'], ['oreo', 'Oreo', 'biscoito', 90, 'g'], ['amendoim', 'Amendoim', 'amendoim', 500, 'g'], ['granulado', 'Granulado', 'granulado', 150, 'g'],
   ['confete', 'Confete', 'confete', 150, 'g'],
 ];
-const EMBALAGENS = [['laco', 'Laço', 'laco'], ['forminha_flor', 'Forminha flor', 'forminha'], ['forminha_transparente', 'Forminha transparente', 'forminha']];
+const EMBALAGENS = [['laco', 'Laço', 'laco'], ['forminha_flor', 'Forminha flor', 'forminhaflor'], ['forminha_transparente', 'Forminha transparente', 'forminhatransp']];
 const CAIXAS = [[2, 7], [4, 15], [6, 18], [8, 23], [9, 25], [12, 28], [16, 35]];
+
+// Personalizações moram na coleção "config", com tipo 'pers': [id, nome]. O preço é por bloco de doces.
+const PERS = [['pers_carimbo', 'Carimbo'], ['pers_formato', 'Formato especial'], ['pers_arte', 'Arte sobre o doce']];
+const persIniciais = (S, agora) => PERS.filter(([id]) => !(S.config || []).some((c) => c.id === id)).map(([id, nome], ordem) => ({ op: 'por', c: 'config', id, d: { tipo: 'pers', nome, cada: 25, precos: [{ valor: 5, desde: '2026-01-01' }], ativo: true, ordem, criadoEm: agora } }));
+
+// Versão 2 para a 3: cria as personalizações e troca os desenhos repetidos. Quem já trocou o desenho à mão fica como está.
+export function montarV3(S) {
+  const ops = persIniciais(S, new Date().toISOString());
+  const novo = { ...Object.fromEntries([...PRODUTOS, ...EMBALAGENS].map(([k, , icone]) => ['prd_' + k, icone])), ...Object.fromEntries(CAIXAS.map(([un]) => [`prd_caixa_${un}`, `caixa${un}`])) };
+  (S.produtos || []).forEach((p) => { if (novo[p.id] && p.icone !== novo[p.id] && ['biscoito', 'leitepo', 'forminha', 'caixa'].includes(p.icone)) ops.push({ op: 'mudar', c: 'produtos', id: p.id, d: { icone: novo[p.id] } }); });
+  ops.push({ op: 'mudar', c: 'config', id: 'app', d: { versao: 3 } });
+  return ops;
+}
 
 export function montarMigracao(S) {
   const agora = new Date().toISOString();
@@ -34,7 +47,7 @@ export function montarMigracao(S) {
   // Caixinhas deixam de ser categoria/sabor e viram tamanhos de venda, com o mesmo preço.
   CAIXAS.forEach(([un, preco]) => {
     const velha = (S.categorias || []).find((c) => c.id === `cat_cx${un}`);
-    if (!existe('produtos', `prd_caixa_${un}`)) por('produtos', `prd_caixa_${un}`, { nome: `Caixa para ${un} doces`, grupo: 'encomenda', icone: 'caixa', emb: 1, un: 'un', precos: [], minimo: 0, naLista: 0, ordem: 110 + un });
+    if (!existe('produtos', `prd_caixa_${un}`)) por('produtos', `prd_caixa_${un}`, { nome: `Caixa para ${un} doces`, grupo: 'encomenda', icone: `caixa${un}`, emb: 1, un: 'un', precos: [], minimo: 0, naLista: 0, ordem: 110 + un });
     if (!existe('caixinhas', `cx_${un}`)) por('caixinhas', `cx_${un}`, { un, modo: 'fechado', precos: velha?.precos?.length ? velha.precos : [{ valor: preco, desde: '2026-01-01' }], produtoId: `prd_caixa_${un}`, ativo: true });
   });
   const ehCaixa = (c) => /^cat_cx\d+$/.test(c.id) || /^caixinha \d+/.test(normal(c.nome));
@@ -69,6 +82,7 @@ export function montarMigracao(S) {
     const rec = e.pagamento === 'pago' ? venda : e.pagamento === 'sinal' ? num(e.valorSinal) : 0;
     if (rec > 0) por('movimentos', `mig_rec_${e.id}`.slice(0, 80), { tipo: 'entrada', data: e.entregueEm || e.dataRecebida || hoje(), valor: rec, desc: e.titulo || e.clienteNome || 'Encomenda', categoria: 'Encomendas', encomendaId: e.id, sub: e.pagamento === 'pago' ? 'final' : 'sinal' });
   });
+  ops.push(...persIniciais(S, agora));
   por('config', 'app', CONFIG_PADRAO);
   return ops;
 }

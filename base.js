@@ -79,7 +79,7 @@ export const swatch = (n) => { const h = corHex(n); return `<i class="cor${h ===
 export const swatches = (lista = [], max = 5) => (lista.length ? `<span class="cores">${lista.slice(0, max).map(swatch).join('')}</span>` : '');
 
 /* ---------- Estado ---------- */
-export const S = { clientes: [], categorias: [], sabores: [], encomendas: [], caixinhas: [], produtos: [], lotes: [], movimentos: [], config: [], prontos: new Set(), daNuvem: new Set(), user: null, cli: {}, cat: {}, sab: {}, prod: {}, cx: {}, conf: { ...CONFIG_PADRAO } };
+export const S = { clientes: [], categorias: [], sabores: [], encomendas: [], caixinhas: [], produtos: [], lotes: [], movimentos: [], config: [], prontos: new Set(), daNuvem: new Set(), user: null, cli: {}, cat: {}, sab: {}, prod: {}, cx: {}, pers: {}, conf: { ...CONFIG_PADRAO } };
 export const UI = { buscaCli: '', buscaSab: '', buscaItem: '', abaSab: 'sabores', abaMerc: 'lista', abaFin: 'mes', calMes: null, calSel: hoje(), ano: new Date().getFullYear(), mes: hoje().slice(0, 7), navs: 0 };
 export const amb = { store: null, render() {} };
 
@@ -87,7 +87,7 @@ const mapa = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
 let memo = new Map();
 export const ctx = () => S.ctx;
 export function indexar() {
-  S.cli = mapa(S.clientes); S.cat = mapa(S.categorias); S.sab = mapa(S.sabores); S.prod = mapa(S.produtos); S.cx = mapa(S.caixinhas);
+  S.cli = mapa(S.clientes); S.cat = mapa(S.categorias); S.sab = mapa(S.sabores); S.prod = mapa(S.produtos); S.cx = mapa(S.caixinhas); S.pers = mapa(S.config.filter((c) => c.tipo === 'pers'));
   S.conf = { ...CONFIG_PADRAO, ...(S.config.find((c) => c.id === 'app') || {}) };
   S.ctx = { cat: S.cat, sab: S.sab, prod: S.prod, lotes: S.lotes, movs: S.movimentos, encomendas: S.encomendas };
   S.ctx.plano = C.planejar(S.ctx);
@@ -97,6 +97,7 @@ export const contas = (e) => { if (!memo.has(e)) memo.set(e, C.contas(e, S.ctx))
 export const nomeCli = (e) => S.cli[e.clienteId]?.nome || e.clienteNome || 'Sem cliente';
 export const titulo = (e) => e.titulo || nomeCli(e);
 export const catsOrdenadas = () => [...S.categorias].sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || String(a.nome).localeCompare(b.nome));
+export const persOrdenadas = () => Object.values(S.pers).sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
 export const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
 export const produtosDe = (grupo) => S.produtos.filter((p) => !grupo || (p.grupo === 'encomenda' ? 'encomenda' : 'doce') === grupo).sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999) || porNome(a, b));
 export const encsAbertas = () => S.encomendas.filter((e) => !e.entregue).sort(C.porEntrega);

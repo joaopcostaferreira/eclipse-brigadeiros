@@ -1,9 +1,9 @@
-// Clientes, sabores (com receita), categorias, caixinhas e configurações.
+// Clientes, doces (sabores com receita, categorias, personalização e caixinhas) e configurações.
 import * as C from './calc.js';
 import { MODO_NUVEM, COLECOES } from './store.js';
 import { doce, caixaSrc, prodSvg } from './arte.js';
 import { NAV_PADRAO } from './migrar.js';
-import { $, $$, esc, brl, num, r2, dec, decFixo, hoje, fNum, fQtd, pct, iniciais, normal, plural, I, S, UI, amb, contas, catsOrdenadas, porNome, por, mudar, apagar, gravar, aviso, abrirModal, confirmar, travado, vazio, segs, campo, inpR$, historico, encCard, linkZap } from './base.js';
+import { $, $$, esc, brl, num, r2, dec, decFixo, hoje, fNum, fQtd, pct, iniciais, normal, plural, I, S, UI, amb, contas, catsOrdenadas, persOrdenadas, porNome, por, mudar, apagar, gravar, aviso, abrirModal, confirmar, travado, vazio, segs, campo, inpR$, historico, encCard, linkZap } from './base.js';
 import { escolherItem, pedirPreco } from './mercado.js';
 
 /* ================= Clientes ================= */
@@ -35,11 +35,11 @@ function fCliente(c = {}) {
   if (!ed) setTimeout(() => $('#c-nome', m)?.focus(), 60);
 }
 
-/* ================= Sabores ================= */
+/* ================= Doces ================= */
 export function vSabores() {
-  const a = UI.abaSab, nomes = { sabores: ['novo-sab', 'Novo sabor'], categorias: ['nova-cat', 'Nova categoria'], caixinhas: ['nova-cx', 'Novo tamanho'] };
-  return `<div class="cabeca"><div><h1>Sabores</h1></div><button class="btn peq prim" data-acao="${nomes[a][0]}">${I.mais} ${nomes[a][1]}</button></div>${segs('aba-sab', a, [['sabores', 'Sabores', S.sabores.length], ['categorias', 'Categorias', ''], ['caixinhas', 'Caixinhas', '']])}
-    ${a === 'categorias' ? vCategorias() : a === 'caixinhas' ? vCaixinhas() : `${S.sabores.length > 8 ? `<input class="busca" id="busca-sab" type="search" placeholder="Buscar sabor" aria-label="Buscar sabor" value="${esc(UI.buscaSab)}" autocomplete="off">` : ''}<div id="grade-sab">${gradeSabores()}</div>`}`;
+  const a = UI.abaSab, nomes = { sabores: ['novo-sab', 'Novo sabor'], categorias: ['nova-cat', 'Nova categoria'], pers: ['nova-pers', 'Nova personalização'], caixinhas: ['nova-cx', 'Novo tamanho'] };
+  return `<div class="cabeca"><div><h1>Doces</h1></div><button class="btn peq prim" data-acao="${nomes[a][0]}">${I.mais} ${nomes[a][1]}</button></div>${segs('aba-sab', a, [['sabores', 'Sabores', S.sabores.length], ['categorias', 'Categorias', ''], ['pers', 'Personalização', ''], ['caixinhas', 'Caixinhas', '']])}
+    ${a === 'categorias' ? vCategorias() : a === 'pers' ? vPers() : a === 'caixinhas' ? vCaixinhas() : `${S.sabores.length > 8 ? `<input class="busca" id="busca-sab" type="search" placeholder="Buscar sabor" aria-label="Buscar sabor" value="${esc(UI.buscaSab)}" autocomplete="off">` : ''}<div id="grade-sab">${gradeSabores()}</div>`}`;
 }
 export function gradeSabores() {
   const q = normal(UI.buscaSab); const gs = catsOrdenadas().map((c) => [c, S.sabores.filter((s) => s.categoriaId === c.id)]); const sem = S.sabores.filter((s) => !S.cat[s.categoriaId]); if (sem.length) gs.push([{ nome: 'Sem categoria' }, sem]);
@@ -48,6 +48,11 @@ export function gradeSabores() {
   return h || (S.sabores.length ? '<p class="suave">Nenhum sabor com esse nome.</p>' : vazio('Nenhum sabor ainda', 'Crie a categoria com o preço e depois os sabores.'));
 }
 const vCategorias = () => `<div class="bloco">${catsOrdenadas().map((c) => { const p = C.vigente(c.precos), l = S.sabores.filter((s) => s.categoriaId === c.id); return `<button class="linha-item" data-acao="cat-editar" data-id="${esc(c.id)}"><span class="pilha">${l.slice(0, 3).map((s) => doce(s.nome)).join('')}</span><span class="meio"><strong>${esc(c.nome)}</strong><span>${plural(l.length, 'sabor', 'sabores')}${c.adicional ? ' · personalização' : ''}</span></span><span class="dir"><b>${p === null ? '<span class="falta">sem preço</span>' : brl(p)}</b>cada</span></button>`; }).join('')}</div>`;
+const precoPers = (p) => { const v = C.vigente(p.precos); return v === null ? '<span class="falta">sem preço</span>' : brl(v); };
+function vPers() {
+  const l = persOrdenadas(); if (!l.length) return vazio('Nenhuma personalização ainda', 'Carimbo, formato especial, arte sobre o doce: o que soma um valor a cada tantos doces.');
+  return `<div class="bloco">${l.map((p) => `<button class="linha-item ${p.ativo === false ? 'off' : ''}" data-acao="pers-editar" data-id="${esc(p.id)}">${doce(p.nome)}<span class="meio"><strong>${esc(p.nome)}</strong><span>${p.ativo === false ? 'escondida na encomenda' : p.obs ? esc(p.obs) : ''}</span></span><span class="dir"><b>${precoPers(p)}</b>a cada ${num(p.cada)} doces</span></button>`).join('')}</div>`;
+}
 function vCaixinhas() {
   const l = [...S.caixinhas].sort((a, b) => num(a.un) - num(b.un)); if (!l.length) return vazio('Nenhum tamanho ainda', 'Cadastre de quantos doces é cada caixinha.');
   return `<div class="cx-grade">${l.map((c) => `<button class="cx-op ${c.ativo === false ? 'off' : ''}" data-acao="cx-editar" data-id="${esc(c.id)}"><img src="${caixaSrc(num(c.un), Array.from({ length: num(c.un) }, (_, i) => ['Tradicional', 'Ninho', 'Morango', 'Beijinho'][i % 4]))}" alt=""><b>${num(c.un)} doces</b><small>${brl(C.vigente(c.precos) ?? 0)}${c.modo === 'soma' ? ' + doces' : ''}</small></button>`).join('')}</div><p class="dica">Preço <b>fechado</b>: o mesmo valor com qualquer sabor. <b>Caixa + doces</b>: soma a caixinha com o preço de cada doce, então a de premium sai mais cara que a de tradicional.</p>`;
@@ -93,12 +98,32 @@ function fSabor(s = {}) {
 const custoLinha = (i, p) => (C.precoEmb(p) === null ? '<span class="falta">sem preço</span>' : num(i.qtd) ? brl(num(i.qtd) * C.custoUn(p)) : `${brl(C.precoEmb(p))} por ${fQtd(p.emb, p.un)}`);
 function fCategoria(c = {}) {
   const ed = !!c.id, velho = C.vigente(c.precos);
-  const m = abrirModal({ titulo: ed ? 'Categoria' : 'Nova categoria', peq: true, corpo: `${campo('k-n', 'Nome', `<input id="k-n" value="${esc(c.nome)}" autocomplete="off" maxlength="50" placeholder="Ex.: Premium">`)}${campo('k-p', 'Preço de venda de cada doce', inpR$('k-p', decFixo(velho)), ed ? 'Mudar vale de hoje em diante. As encomendas já feitas não mudam.' : '')}<label class="check-linha"><input type="checkbox" id="k-a" ${c.adicional ? 'checked' : ''}> É personalização (carimbo, ejetor): não conta como doce</label>${historico(c.precos)}`, pe: `${ed ? `<button type="button" class="btn perigo peq" data-m="apagar" aria-label="Apagar categoria">${I.lixo}</button>` : ''}<span class="resumo"></span><button type="button" class="btn prim" data-m="ok">Salvar</button>` });
+  const m = abrirModal({ titulo: ed ? 'Categoria' : 'Nova categoria', peq: true, corpo: `${campo('k-n', 'Nome', `<input id="k-n" value="${esc(c.nome)}" autocomplete="off" maxlength="50" placeholder="Ex.: Premium">`)}${campo('k-p', 'Preço de venda de cada doce', inpR$('k-p', decFixo(velho)), ed ? 'Mudar vale de hoje em diante. As encomendas já feitas não mudam.' : '')}${c.adicional ? '<label class="check-linha"><input type="checkbox" id="k-a" checked> É personalização: não conta como doce</label>' : ''}${historico(c.precos)}`, pe: `${ed ? `<button type="button" class="btn perigo peq" data-m="apagar" aria-label="Apagar categoria">${I.lixo}</button>` : ''}<span class="resumo"></span><button type="button" class="btn prim" data-m="ok">Salvar</button>` });
   m.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-m]'); if (!b) return;
     if (b.dataset.m === 'apagar') { const n = S.sabores.filter((s) => s.categoriaId === c.id).length; if (n) return aviso(`Mude antes ${plural(n, 'sabor', 'os sabores')} desta categoria`, true); if (await confirmar(`Apagar a categoria <b>${esc(c.nome)}</b>?`, 'Apagar')) await travado(b, async () => { await gravar(apagar('categorias', c.id)); m.fechar(); aviso('Categoria apagada'); }); }
-    if (b.dataset.m === 'ok') { const nome = $('#k-n', m).value.trim(), t = $('#k-p', m).value; if (!nome) return aviso('Falta o nome'); await travado(b, async () => { const d = { nome, adicional: $('#k-a', m).checked, precos: t.trim() ? C.comPreco(c.precos, t) : (c.precos || []) }; await gravar(ed ? mudar('categorias', c.id, d) : por('categorias', { ...d, ordem: Math.max(0, ...S.categorias.map((x) => num(x.ordem))) + 1 })); m.fechar(); aviso('Categoria salva'); }); }
+    if (b.dataset.m === 'ok') { const nome = $('#k-n', m).value.trim(), t = $('#k-p', m).value; if (!nome) return aviso('Falta o nome'); await travado(b, async () => { const d = { nome, adicional: !!$('#k-a', m)?.checked, precos: t.trim() ? C.comPreco(c.precos, t) : (c.precos || []) }; await gravar(ed ? mudar('categorias', c.id, d) : por('categorias', { ...d, ordem: Math.max(0, ...S.categorias.map((x) => num(x.ordem))) + 1 })); m.fechar(); aviso('Categoria salva'); }); }
   });
+}
+export function fPers(p = {}, depois) {
+  const ed = !!p.id;
+  const G = { nome: p.nome || '', preco: decFixo(C.vigente(p.precos)), cada: String(num(p.cada) || 25), obs: p.obs || '', ativo: p.ativo !== false };
+  const m = abrirModal({ titulo: ed ? 'Personalização' : 'Nova personalização', peq: true, corpo: `${campo('z-n', 'Nome', `<input id="z-n" data-f="nome" value="${esc(G.nome)}" autocomplete="off" maxlength="60" placeholder="Ex.: Carimbo">`)}
+    <div class="lado">${campo('z-p', 'Soma', inpR$('z-p', G.preco, 'data-f="preco"'))}${campo('z-c', 'A cada quantos doces', `<input id="z-c" data-f="cada" inputmode="numeric" value="${esc(G.cada)}" autocomplete="off" maxlength="4">`)}</div>
+    <p class="dica sem" id="z-ex"></p>${campo('z-o', 'Observações', `<input id="z-o" data-f="obs" value="${esc(G.obs)}" autocomplete="off" maxlength="200">`)}
+    <label class="check-linha"><input type="checkbox" data-f="ativo" ${G.ativo ? 'checked' : ''}> Aparece na hora de fazer a encomenda</label>${ed ? '<p class="dica">Mudar o preço vale de hoje em diante. As encomendas já feitas não mudam.</p>' : ''}${historico(p.precos)}`,
+    pe: `${ed ? `<button type="button" class="btn perigo peq" data-m="apagar" aria-label="Apagar personalização">${I.lixo}</button>` : ''}<span class="resumo"></span><button type="button" class="btn prim" data-m="ok">Salvar</button>` });
+  const exemplo = () => { const c = num(G.cada), v = num(G.preco), q = c * 3 + Math.ceil(c / 2); $('#z-ex', m).innerHTML = c >= 1 && v > 0 ? `${c * 2} doces: <b>${brl(C.contaPers({ qtd: c * 2, cada: c, valor: v }).valor)}</b>${c > 1 ? ` · ${q} doces: <b>${brl(C.contaPers({ qtd: q, cada: c, valor: v }).valor)}</b> (arredonda para cima)` : ''}` : ''; }; exemplo();
+  m.addEventListener('input', (ev) => { const el = ev.target, f = el.dataset.f; if (!f) return; m.mexeu = true; if (f === 'cada') el.value = el.value.replace(/\D/g, ''); G[f] = f === 'ativo' ? el.checked : el.value; exemplo(); });
+  m.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-m]'); if (!b) return;
+    if (b.dataset.m === 'apagar' && await confirmar(`Apagar <b>${esc(p.nome)}</b>? As encomendas que já usaram continuam com o nome e o valor.`, 'Apagar')) await travado(b, async () => { await gravar(apagar('config', p.id)); m.fechar(); aviso('Personalização apagada'); });
+    if (b.dataset.m === 'ok') {
+      const nome = G.nome.trim(), cada = num(G.cada); if (!nome) { aviso('Falta o nome'); return $('#z-n', m).focus(); } if (!(cada >= 1)) { aviso('Escreva a cada quantos doces'); return $('#z-c', m).focus(); } if (!(num(G.preco) > 0)) { aviso('Falta o valor'); return $('#z-p', m).focus(); }
+      await travado(b, async () => { const d = { tipo: 'pers', nome, cada, precos: C.comPreco(p.precos, G.preco), obs: G.obs.trim(), ativo: G.ativo }; const op = ed ? mudar('config', p.id, d) : por('config', { ...d, ordem: Math.max(-1, ...persOrdenadas().map((x) => num(x.ordem))) + 1 }); await gravar(op); m.fechar(); aviso('Personalização salva'); depois?.({ ...op.d, id: op.id }); });
+    }
+  });
+  if (!ed) setTimeout(() => $('#z-n', m)?.focus(), 60);
 }
 function fCaixinha(c = {}) {
   const ed = !!c.id; let modo = c.modo || 'fechado', pid = c.produtoId || '';
@@ -121,7 +146,7 @@ function fCaixinha(c = {}) {
 }
 
 /* ================= Configurações ================= */
-export const NAV_INFO = { inicio: 'Início', agenda: 'Agenda', mercado: 'Mercado', financeiro: 'Financeiro', estoque: 'Estoque', clientes: 'Clientes', sabores: 'Sabores' };
+export const NAV_INFO = { inicio: 'Início', agenda: 'Agenda', mercado: 'Mercado', financeiro: 'Financeiro', estoque: 'Estoque', clientes: 'Clientes', sabores: 'Doces' };
 export const ordemNav = () => { const n = (Array.isArray(S.conf.nav) ? S.conf.nav : []).filter((k, i, l) => NAV_INFO[k] && l.indexOf(k) === i); return [...n, ...NAV_PADRAO.filter((k) => !n.includes(k))]; };
 export function vConfig() {
   const o = ordemNav();
@@ -135,7 +160,7 @@ export function vConfig() {
 export const acoes = {
   'novo-cli': () => fCliente(), 'cli-editar': (b) => fCliente(S.cli[b.dataset.id]),
   'cli-apagar': async (b) => { const c = S.cli[b.dataset.id], n = S.encomendas.filter((e) => e.clienteId === c.id).length; if (!await confirmar(`Apagar <b>${esc(c.nome)}</b>?${n ? ` ${n === 1 ? 'A encomenda continua' : `As ${n} encomendas continuam`} no histórico.` : ''}`, 'Apagar')) return; await gravar(apagar('clientes', c.id)); aviso('Cliente apagado'); location.hash = '#/clientes'; },
-  'aba-sab': (b) => { UI.abaSab = b.dataset.v; amb.render(); }, 'novo-sab': () => fSabor(), 'sab-editar': (b) => fSabor(S.sab[b.dataset.id]), 'nova-cat': () => fCategoria(), 'cat-editar': (b) => fCategoria(S.cat[b.dataset.id]), 'nova-cx': () => fCaixinha(), 'cx-editar': (b) => fCaixinha(S.cx[b.dataset.id]),
+  'aba-sab': (b) => { UI.abaSab = b.dataset.v; amb.render(); }, 'novo-sab': () => fSabor(), 'sab-editar': (b) => fSabor(S.sab[b.dataset.id]), 'nova-cat': () => fCategoria(), 'cat-editar': (b) => fCategoria(S.cat[b.dataset.id]), 'nova-pers': () => fPers(), 'pers-editar': (b) => fPers(S.pers[b.dataset.id]), 'nova-cx': () => fCaixinha(), 'cx-editar': (b) => fCaixinha(S.cx[b.dataset.id]),
   'nav-mover': (b) => { const o = ordemNav(), i = o.indexOf(b.dataset.k), j = i + +b.dataset.v; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; return gravar(mudar('config', 'app', { nav: o })); },
   'sinal-pct': (b) => gravar(mudar('config', 'app', { sinalPct: r2(+b.dataset.v) })),
   backup: () => { const d = Object.fromEntries(COLECOES.map((c) => [c, S[c]])); const u = URL.createObjectURL(new Blob([JSON.stringify({ app: 'eclipse', em: new Date().toISOString(), ...d }, null, 1)], { type: 'application/json' })); const a = document.createElement('a'); a.href = u; a.download = `eclipse-copia-${hoje()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); aviso('Cópia baixada'); },
