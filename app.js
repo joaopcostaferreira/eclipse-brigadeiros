@@ -136,6 +136,8 @@ function iniciar() {
   montarCasca(); render(); if (ouvindo) return; ouvindo = true;
   COLECOES.forEach((c) => amb.store.ouvir(c, (lista, cache) => { if (lista) S[c] = lista; S.prontos.add(c); if (!cache) S.daNuvem.add(c); renderJa(); migrarSePreciso(); }, (e) => { console.error(e); aviso('Não deu para ler os dados. Entre de novo.', true); }));
 }
+// Outra aba com a versão antiga aberta trava o banco deste aparelho: depois de 9 s, explica o que fazer.
+setTimeout(() => { const p = $('#app .carregando p'); if (p) p.textContent = 'Está demorando. Feche as outras abas do Eclipse e abra de novo.'; }, 9000);
 (async () => {
   try { amb.store = await abrirStore(); } catch (e) { console.error(e); $('#app').innerHTML = '<div class="entrar"><div class="entrar-card"><p>Não deu para carregar. Confira a internet e abra de novo.</p></div></div>'; return; }
   amb.store.aoMudarUsuario(async (u) => {
