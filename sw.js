@@ -1,6 +1,6 @@
 // Permite instalar o app e abrir sem internet. Rede primeiro: sempre busca a versão nova; a cópia guardada só vale sem conexão.
 // Guarda só os arquivos do app, nunca os dados (esses ficam no cache do Firebase, apagado ao sair).
-const CACHE = 'eclipse-v4';
+const CACHE = 'eclipse-v5';
 const ARQUIVOS = ['./', 'index.html', 'tema.js', 'estilo.css', 'app.js', 'base.js', 'calc.js', 'arte.js', 'store.js', 'config.js', 'migrar.js', 'encomenda.js', 'mercado.js', 'financas.js', 'cadastro.js', 'manifest.webmanifest', 'img/lua.png', 'img/logo.png', 'img/logo-escuro.png', 'img/favicon.png', 'img/icone-192.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('eclipse-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

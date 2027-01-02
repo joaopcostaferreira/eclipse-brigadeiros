@@ -300,12 +300,7 @@ i.p1 { background: var(--ouro); } i.p2 { background: var(--rosa); } i.p3 { backg
 .fim { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
 
 /* Supermercado e estoque */
-.compra-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.compra-card { width: 100%; display: grid; gap: 10px; text-align: left; border: 1px solid transparent; background: var(--surface); border-radius: 20px; box-shadow: var(--sombra); padding: 15px; } .compra-card:hover { border-color: var(--line); }
-.compra-card.cheio { background: linear-gradient(150deg, var(--surface), var(--ouro-soft)); }
-.cc-topo strong { display: block; font-family: var(--f-titulo); font-size: 21px; line-height: 1.1; overflow-wrap: anywhere; } .cc-topo small { color: var(--ink-soft); font-size: 12.5px; }
 .cc-ics { display: flex; align-items: center; gap: 2px; min-height: 36px; } .cc-ics .prod-ic { width: 36px; height: 36px; } .cc-ics em { font-style: normal; font-weight: 700; color: var(--ink-soft); font-size: 13px; margin-left: 4px; }
-.cc-pe { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-soft); } .cc-pe b { margin-left: auto; color: var(--ink); font-size: 16px; } .cc-pe svg { width: 17px; height: 17px; }
 .itens-grade, .sab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; }
 .item-card, .sab-card { position: relative; background: var(--surface); border-radius: 18px; box-shadow: var(--sombra); border: 1.5px solid transparent; min-width: 0; transition: transform .1s; }
 .ic-corpo, .sab-card { width: 100%; height: 100%; border-width: 1.5px; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 14px 7px 12px; text-align: center; }
@@ -338,7 +333,7 @@ button.ic-corpo:not(.item-card) { background: none; border: 0; border-radius: 18
 .mini-link { border: 0; background: none; padding: 9px 5px; margin: 0 -3px; font-size: 12.5px; font-weight: 600; color: var(--rosa-ink); text-decoration: underline; text-underline-offset: 3px; }
 .tem, .hist { margin-top: 14px; } .tem summary, .hist summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink-soft); padding: 6px 0; } .tem ul, .hist ul, .falta-ul { list-style: none; margin: 4px 0 0; padding: 0; } .tem li, .hist li, .falta-ul li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13.5px; } .tem li span, .falta-ul li span { flex: 1; } .tem .prod-ic, .falta-ul .prod-ic { width: 28px; height: 28px; } .hist li { justify-content: space-between; color: var(--ink-soft); border-top: 1px dashed var(--line); } .hist li.atual b { color: var(--rosa-ink); } .falta-ul { margin: 8px 0; }
 .cp-data { margin-top: 14px; }
-@media (max-width: 420px) { .cp-lista .ic { display: none; } }
+@media (max-width: 359px) { .cp-lista .ic { display: none; } }
 
 /* Financeiro */
 .mes-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .mes-nav h2 { font-family: var(--f-titulo); font-size: 26px; line-height: 1; margin: 0; } .mes-nav h2 small { font-size: 17px; color: var(--ink-soft); font-weight: 600; }
@@ -432,3 +427,14 @@ button.ic-corpo:not(.item-card) { background: none; border: 0; border-radius: 18
 .cores-ic button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--rosa-ink); }
 .cores-ic label { position: relative; display: grid; place-items: center; cursor: pointer; background: var(--surface); } .cores-ic label svg { width: 15px; height: 15px; pointer-events: none; } .cores-ic input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .itens-grade > h3.secao { grid-column: 1 / -1; margin: 8px 0 0; }
+/* Lista de compras: barra fixa do carrinho */
+.barra-compra { position: sticky; z-index: 20; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 10px 10px 14px; background: var(--surface); border: 1.5px solid var(--rosa); border-radius: 22px; box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
+.bc-ic { position: relative; flex: none; color: var(--rosa-ink); display: grid; } .bc-ic svg { width: 26px; height: 26px; } .bc-ic i { position: absolute; top: -7px; right: -9px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: var(--rosa-btn); color: var(--sobre-rosa); font-style: normal; font-weight: 700; font-size: 11px; display: grid; place-items: center; }
+.bc-tx { flex: 1; min-width: 0; margin-left: 4px; } .bc-tx b { display: block; font-size: 15.5px; line-height: 1.2; font-variant-numeric: tabular-nums; } .bc-tx small { font-size: 12px; color: var(--ink-soft); } .barra-compra .btn { flex: none; }
+.chips.de-quem { margin-bottom: 10px; } .chips.de-quem .chip { max-width: 100%; overflow-wrap: anywhere; text-align: left; } .chips.de-quem [aria-pressed="true"] { background: var(--rosa-soft); border-color: var(--rosa); color: var(--rosa-ink); }
+.ic-lista b { font-size: 13px; line-height: 1; }
+.passo button.n { width: auto; min-width: 30px; padding: 0 4px; border-radius: 10px; font-weight: 700; color: var(--ink); text-decoration: underline dotted; text-underline-offset: 3px; }
+.passo.grande { display: flex; justify-content: space-between; padding: 5px; } .passo.grande button { width: 48px; height: 48px; background: var(--surface); } .passo.grande svg { width: 20px; height: 20px; } .passo.grande input { flex: 1; min-width: 0; border: 0; background: none; text-align: center; font-weight: 700; font-size: 26px; padding: 0; }
+.f-item .preco-topo > span { flex: 1; min-width: 0; } .fi-conta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 6px; } .fi-conta b { font-size: 22px; } .fi-conta small { color: var(--ink-soft); font-size: 12.5px; }
+@media (min-width: 900px) { .barra-compra { bottom: 18px; } }
+@media (max-width: 380px) { .barra-compra { gap: 9px; padding-left: 11px; } .barra-compra .btn { padding: 11px 12px; font-size: 13px; } .barra-compra .btn svg { display: none; } }
