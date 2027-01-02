@@ -1,7 +1,7 @@
 // Supermercado (lista de compras e itens), folha de compra e estoque.
 import * as C from './calc.js';
 import { somar, novoId } from './store.js';
-import { prodSvg, ICONES_PROD, NOMES_ICONES, iconePeloNome } from './arte.js';
+import { prodSvg, ICONES_PROD, NOMES_ICONES, CORES_ITEM, corDoNome, separaIcone, iconePeloNome } from './arte.js';
 import { $, esc, brl, num, r2, dec, decFixo, hoje, fNum, fCurta, fQtd, normal, plural, I, S, UI, amb, ctx, titulo, produtosDe, encsAbertas, por, mudar, apagar, gravar, aviso, abrirModal, confirmar, travado, vazio, segs, passo, campo, inpR$, historico, relativo, dataOk } from './base.js';
 
 const DIAS_VENCENDO = 7;
@@ -11,6 +11,19 @@ export const vencidos = () => S.lotes.filter((l) => num(l.resta) > C.EPS && C.ve
 export const vencendo = () => { const lim = C.iso(new Date(Date.now() + DIAS_VENCENDO * 864e5)); return S.lotes.filter((l) => num(l.resta) > C.EPS && l.validade && !C.vencido(l) && l.validade <= lim && S.prod[l.produtoId]); };
 const emEmb = (p, q) => { const n = q / (num(p.emb) || 1); return p.un === 'un' && num(p.emb) === 1 ? '' : `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} emb.`; };
 const precoTxt = (p) => { const v = C.precoEmb(p); return v === null ? '<span class="falta">sem preço</span>' : brl(v); };
+
+// Os itens de festa são muitos (uma forminha por cor), então a tela separa por tipo.
+const SECOES = [['Forminhas nº 4', /forminha.*\b4\b/], ['Forminhas nº 5', /forminha.*\b5\b/], ['Outras forminhas', /forminha/], ['Fitas e laços', /fita|cetim|laco/], ['Caixas e embalagens', /caix|blister|saco|saquinho|sacola|celofane/], ['Outros', /./]];
+function secoes(grupo, filtro = () => true) {
+  if (!grupo) return [...secoes('doce', filtro), ...secoes('encomenda', filtro)];
+  const l = produtosDe(grupo).filter(filtro);
+  if (grupo !== 'encomenda') return l.length ? [['Para os doces', l]] : [];
+  const de = (p) => SECOES.findIndex(([, re]) => re.test(normal(p.nome).replace(/[º°]/g, ' ')));
+  return SECOES.map(([t], i) => [t, l.filter((p) => de(p) === i)]).filter(([, x]) => x.length);
+}
+
+// Dentro de "Forminhas nº 5" basta a cor; o nome inteiro continua no cadastro.
+const rotulo = (p, tit) => { const c = /^Forminhas nº/.test(tit) ? p.nome.replace(/^\s*forminhas?\s+n\S*\s*\d\s*/i, '') : ''; return esc(c ? c[0].toUpperCase() + c.slice(1) : p.nome); };
 
 /* ================= Supermercado ================= */
 export function vMercado() {
@@ -36,12 +49,10 @@ function vLista({ itens, extras }) {
 }
 export function gradeItens() {
   const q = normal(UI.buscaItem);
-  const bloco = (g, tit) => {
-    const l = produtosDe(g).filter((p) => !q || normal(p.nome).includes(q)); if (!l.length) return '';
-    return `<h2 class="secao">${tit} <span class="cont">${l.length}</span></h2><div class="itens-grade">${l.map((p) => `<div class="item-card"><button class="ic-corpo" data-acao="prod-editar" data-id="${esc(p.id)}">${prodSvg(p.icone)}<strong>${esc(p.nome)}</strong><b>${precoTxt(p)}</b><small>${fQtd(p.emb, p.un)}</small></button>
-      <button class="ic-lista${num(p.naLista) ? ' on' : ''}" data-acao="prod-lista" data-id="${esc(p.id)}" aria-label="${num(p.naLista) ? 'Tirar da' : 'Pôr na'} lista de compras: ${esc(p.nome)}">${num(p.naLista) ? `${I.check}` : I.mais}</button></div>`).join('')}</div>`;
-  };
-  return bloco('doce', 'Para os doces') + bloco('encomenda', 'Para a encomenda') || '<p class="suave">Nenhum item com esse nome.</p>';
+  const bloco = (g) => secoes(g, (p) => !q || normal(p.nome).includes(q)).map(([tit, l]) =>
+    `<h2 class="secao">${tit} <span class="cont">${l.length}</span></h2><div class="itens-grade">${l.map((p) => `<div class="item-card"><button class="ic-corpo" data-acao="prod-editar" data-id="${esc(p.id)}">${prodSvg(p.icone)}<strong>${rotulo(p, tit)}</strong><b>${precoTxt(p)}</b><small>${fQtd(p.emb, p.un)}</small></button>
+      <button class="ic-lista${num(p.naLista) ? ' on' : ''}" data-acao="prod-lista" data-id="${esc(p.id)}" aria-label="${num(p.naLista) ? 'Tirar da' : 'Pôr na'} lista de compras: ${esc(p.nome)}">${num(p.naLista) ? `${I.check}` : I.mais}</button></div>`).join('')}</div>`).join('');
+  return bloco('doce') + bloco('encomenda') || '<p class="suave">Nenhum item com esse nome.</p>';
 }
 const vItens = () => `<input class="busca" id="busca-item" type="search" placeholder="Buscar item" value="${esc(UI.buscaItem)}" autocomplete="off" aria-label="Buscar item"><p class="dica sem">O <b>+</b> anota o item na lista de compras.</p><div id="grade-itens">${gradeItens()}</div>`;
 
@@ -69,10 +80,14 @@ export function fProduto(p = {}, aoSalvar) {
   const ed = !!p.id;
   const F = { nome: p.nome || '', grupo: p.grupo || 'doce', icone: p.icone || '', emb: ed ? dec(p.emb) : '', un: p.un || (p.grupo === 'encomenda' ? 'un' : 'g'), preco: decFixo(C.precoEmb(p)), minimo: num(p.minimo) ? dec(p.minimo) : '', obs: p.obs || '' };
   let iconeMao = !!p.icone;
+  const icone = () => F.icone || iconePeloNome(F.nome, F.grupo);
+  const paleta = () => { const i = separaIcone(icone()); return i.temCor ? `<div class="cores-ic" role="group" aria-label="Cor do desenho">${Object.entries(CORES_ITEM).map(([n, c]) => `<button type="button" data-m="cor-ic" data-v="${c}" aria-label="${n}" title="${n}" aria-pressed="${c.toLowerCase() === i.cor.toLowerCase()}" style="background:${c}"></button>`).join('')}<label title="Outra cor"><input type="color" id="p-cor" value="${esc(i.cor)}" aria-label="Outra cor">${I.mais}</label></div>` : ''; };
+  const pintar = () => { $('.ic-escolha', m).innerHTML = prodSvg(icone()); $('#p-cores', m).innerHTML = paleta(); };
   const corpo = () => `
     <div class="segs largo">${[['doce', 'Para doces'], ['encomenda', 'Para encomenda']].map(([v, t]) => `<button type="button" data-m="grupo" data-v="${v}" aria-selected="${F.grupo === v}">${t}</button>`).join('')}</div>
-    <div class="com-ic"><button type="button" class="ic-escolha" data-m="ver-ics" aria-label="Trocar o desenho">${prodSvg(F.icone || iconePeloNome(F.nome, F.grupo))}</button>${campo('p-nome', 'Nome', `<input id="p-nome" data-f="nome" value="${esc(F.nome)}" autocomplete="off" maxlength="60" placeholder="${F.grupo === 'doce' ? 'Ex.: Leite condensado' : 'Ex.: Laço de cetim'}">`)}</div>
-    <div class="ics" id="p-ics" hidden>${ICONES_PROD.map((k) => `<button type="button" data-m="icone" data-v="${k}" aria-label="${NOMES_ICONES[k]}" aria-pressed="${F.icone === k}">${prodSvg(k)}</button>`).join('')}</div>
+    <div class="com-ic"><button type="button" class="ic-escolha" data-m="ver-ics" aria-label="Trocar o desenho">${prodSvg(icone())}</button>${campo('p-nome', 'Nome', `<input id="p-nome" data-f="nome" value="${esc(F.nome)}" autocomplete="off" maxlength="60" placeholder="${F.grupo === 'doce' ? 'Ex.: Leite condensado' : 'Ex.: Laço de cetim'}">`)}</div>
+    <div class="ics" id="p-ics" hidden>${ICONES_PROD.map((k) => `<button type="button" data-m="icone" data-v="${k}" aria-label="${NOMES_ICONES[k]}" aria-pressed="${separaIcone(F.icone).chave === k}">${prodSvg(k)}</button>`).join('')}</div>
+    <div id="p-cores">${paleta()}</div>
     <div class="lado">${campo('p-preco', 'Preço da embalagem', inpR$('p-preco', F.preco, 'data-f="preco"'))}
       <div class="campo"><label for="p-emb">Vem quanto nela</label><span class="junto"><input id="p-emb" data-f="emb" inputmode="decimal" value="${esc(F.emb)}" placeholder="${F.un === 'un' ? '1' : '395'}" autocomplete="off"><select data-f="un" aria-label="Unidade">${[['g', 'g'], ['ml', 'ml'], ['un', 'un']].map(([v, t]) => `<option value="${v}" ${F.un === v ? 'selected' : ''}>${t}</option>`).join('')}</select></span></div></div>
     <p class="dica" id="p-un"></p>
@@ -83,16 +98,19 @@ export function fProduto(p = {}, aoSalvar) {
   const conta = () => { const v = num(F.preco), e = num(F.emb) || (F.un === 'un' ? 1 : 0); $('#p-un', m).textContent = v && e && !(F.un === 'un' && e === 1) ? (F.un === 'un' ? `Sai a ${brl(v / e)} cada` : `Sai a ${brl((v / e) * 100)} a cada 100 ${F.un}`) : ''; };
   const de = () => { $('.modal-corpo', m).innerHTML = corpo(); conta(); };
   conta();
+  const trocaCor = (c) => { F.icone = `${separaIcone(icone()).chave}|${c}`; iconeMao = true; m.mexeu = true; };
   m.addEventListener('input', (ev) => {
+    if (ev.target.id === 'p-cor') { trocaCor(ev.target.value); $('.ic-escolha', m).innerHTML = prodSvg(F.icone); return; }
     const k = ev.target.dataset.f; if (!k) return; F[k] = ev.target.value; m.mexeu = true;
     if (k === 'un') de(); else conta();
-    if (k === 'nome' && !iconeMao) $('.ic-escolha', m).innerHTML = prodSvg(iconePeloNome(F.nome, F.grupo));
+    if (k === 'nome' && !iconeMao) pintar();
   });
   m.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-m]'); if (!b) return; const a = b.dataset.m;
     if (a === 'grupo') { F.grupo = b.dataset.v; if (!ed && !F.emb) F.un = F.grupo === 'encomenda' ? 'un' : 'g'; de(); }
     if (a === 'ver-ics') $('#p-ics', m).hidden = !$('#p-ics', m).hidden;
-    if (a === 'icone') { F.icone = b.dataset.v; iconeMao = true; de(); }
+    if (a === 'icone') { const velho = separaIcone(F.icone), novo = separaIcone(b.dataset.v), cor = velho.temCor ? velho.cor : corDoNome(F.nome); F.icone = novo.temCor && cor ? `${novo.chave}|${cor}` : novo.chave; iconeMao = true; m.mexeu = true; de(); }
+    if (a === 'cor-ic') { trocaCor(b.dataset.v); pintar(); }
     if (a === 'apagar') {
       const usa = S.sabores.filter((s) => s.receita?.itens?.some((i) => i.produtoId === p.id)).map((s) => s.nome).concat(S.caixinhas.filter((c) => c.produtoId === p.id).map((c) => `caixinha de ${c.un}`));
       if (usa.length) return aviso(`Está em uso: ${usa.slice(0, 3).join(', ')}. Tire de lá antes.`, true);
@@ -106,7 +124,7 @@ export function fProduto(p = {}, aoSalvar) {
       if (!(emb > 0)) { aviso('Falta quanto vem na embalagem'); return $('#p-emb', m).focus(); }
       const v = r2(num(F.preco)), velho = C.precoEmb(p);
       if (ed && velho !== null && v > 0 && v !== velho && !await confirmar(`<b>${esc(nome)}</b><br><span class="de-para">${brl(velho)} ${I.prox} <b>${brl(v)}</b></span><br><small>Vale de hoje em diante. O que já passou não muda.</small>`, 'Mudar preço', { perigo: false, titulo: 'Mudar o preço?' })) return;
-      const d = { nome, grupo: F.grupo, icone: F.icone || iconePeloNome(nome, F.grupo), emb, un: F.un, minimo: num(F.minimo), obs: F.obs.trim(), precos: v > 0 ? C.comPreco(p.precos, v) : (p.precos || []) };
+      const d = { nome, grupo: F.grupo, icone: icone(), emb, un: F.un, minimo: num(F.minimo), obs: F.obs.trim(), precos: v > 0 ? C.comPreco(p.precos, v) : (p.precos || []) };
       await travado(b, async () => { const id = p.id || novoId(); await gravar(ed ? mudar('produtos', id, d) : por('produtos', { ...d, naLista: 0, ordem: 999 }, id)); m.fechar(); aviso('Item salvo'); aoSalvar?.(id); });
     }
   });
@@ -116,7 +134,7 @@ export function fProduto(p = {}, aoSalvar) {
 /* ---------- Escolher itens do mercado numa grade ---------- */
 export function escolherItem({ grupo = '', titulo: tit = 'Adicionar item', aoEscolher }) {
   let q = '';
-  const grade = () => { const l = produtosDe(grupo).filter((p) => !q || normal(p.nome).includes(normal(q))); return `${l.map((p) => `<button type="button" class="item-card ic-corpo" data-m="pega" data-id="${esc(p.id)}">${prodSvg(p.icone)}<strong>${esc(p.nome)}</strong><b>${precoTxt(p)}</b><small>tem ${fQtd(temQtd(p.id), p.un)}</small></button>`).join('')}<button type="button" class="item-card ic-corpo novo" data-m="novo">${I.mais}<strong>Cadastrar item</strong></button>`; };
+  const grade = () => { const l = secoes(grupo, (p) => !q || normal(p.nome).includes(normal(q))); return `${l.map(([t, x]) => (l.length > 1 ? `<h3 class="secao">${t}</h3>` : '') + x.map((p) => `<button type="button" class="item-card ic-corpo" data-m="pega" data-id="${esc(p.id)}">${prodSvg(p.icone)}<strong>${l.length > 1 ? rotulo(p, t) : esc(p.nome)}</strong><b>${precoTxt(p)}</b><small>tem ${fQtd(temQtd(p.id), p.un)}</small></button>`).join('')).join('')}<button type="button" class="item-card ic-corpo novo" data-m="novo">${I.mais}<strong>Cadastrar item</strong></button>`; };
   const m = abrirModal({ titulo: tit, corpo: `<input class="busca" type="search" placeholder="Buscar" aria-label="Buscar item" autocomplete="off"><div class="itens-grade">${grade()}</div>` });
   m.addEventListener('input', (ev) => { q = ev.target.value; $('.itens-grade', m).innerHTML = grade(); });
   m.addEventListener('click', (ev) => {
@@ -224,13 +242,13 @@ export function pedirData(tit, d, fn) {
 export function vEstoque() {
   const vdos = vencidos(), vndo = vencendo();
   const valor = S.lotes.reduce((a, l) => a + (C.vencido(l) ? 0 : num(l.resta) * num(l.custoUn)), 0);
-  const bloco = (g, tit) => { const l = produtosDe(g); if (!l.length) return '';
+  const bloco = (g) => secoes(g).map(([tit, l]) => {
     const ord = [...l].sort((a, b) => (temQtd(b.id) > 0) - (temQtd(a.id) > 0));
-    return `<h2 class="secao">${tit}</h2><div class="itens-grade">${ord.map((p) => { const q = temQtd(p.id); const baixo = num(p.minimo) > 0 && q < num(p.minimo); const v = vdos.some((x) => x.produtoId === p.id); return `<button class="item-card ic-corpo ${q <= C.EPS ? 'zero' : ''} ${v ? 'vencido' : baixo ? 'baixo' : ''}" data-acao="est-ver" data-id="${esc(p.id)}">${prodSvg(p.icone)}<strong>${esc(p.nome)}</strong><b>${q <= C.EPS ? 'não tem' : fQtd(q, p.un)}</b>${v ? '<small>tem vencido</small>' : baixo ? '<small>estoque baixo</small>' : q > C.EPS && emEmb(p, q) ? `<small>${emEmb(p, q)}</small>` : ''}</button>`; }).join('')}</div>`; };
+    return `<h2 class="secao">${tit}</h2><div class="itens-grade">${ord.map((p) => { const q = temQtd(p.id); const baixo = num(p.minimo) > 0 && q < num(p.minimo); const v = vdos.some((x) => x.produtoId === p.id); return `<button class="item-card ic-corpo ${q <= C.EPS ? 'zero' : ''} ${v ? 'vencido' : baixo ? 'baixo' : ''}" data-acao="est-ver" data-id="${esc(p.id)}">${prodSvg(p.icone)}<strong>${rotulo(p, tit)}</strong><b>${q <= C.EPS ? 'não tem' : fQtd(q, p.un)}</b>${v ? '<small>tem vencido</small>' : baixo ? '<small>estoque baixo</small>' : q > C.EPS && emEmb(p, q) ? `<small>${emEmb(p, q)}</small>` : ''}</button>`; }).join('')}</div>`; }).join('');
   return `<div class="cabeca"><div><h1>Estoque</h1></div><button class="btn peq prim" data-acao="est-tenho">${I.mais} Já tenho em casa</button></div>
     <div class="stats dois"><div class="stat"><small>Valor guardado</small><b>${brl(valor)}</b></div><div class="stat ${vdos.length ? 'ruim' : ''}"><small>${vdos.length ? 'Vencidos' : `Vencem em ${DIAS_VENCENDO} dias`}</small><b>${vdos.length || vndo.length}</b></div></div>
     ${vdos.length ? `<div class="alertas" style="margin-top:12px">${vdos.map((l) => `<button class="alerta-linha ruim" data-acao="est-vencido" data-id="${esc(l.id)}">${prodSvg(S.prod[l.produtoId].icone)}<span><b>${esc(S.prod[l.produtoId].nome)}</b> venceu ${fCurta(l.validade)}</span><em>${fQtd(l.resta, S.prod[l.produtoId].un)}</em></button>`).join('')}</div>` : ''}
-    ${bloco('doce', 'Para os doces')}${bloco('encomenda', 'Para a encomenda')}`;
+    ${bloco('doce')}${bloco('encomenda')}`;
 }
 export function fEstoque(pid) {
   const m = abrirModal({ titulo: S.prod[pid].nome, peq: true, pe: `<button type="button" class="btn" data-m="tenho">${I.mais} Já tenho</button><span class="resumo"></span><button type="button" class="btn prim" data-m="comprar">${I.mercado} Comprei</button>` });

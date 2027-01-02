@@ -426,3 +426,9 @@ button.ic-corpo:not(.item-card) { background: none; border: 0; border-radius: 18
 .fd-n small.v { font-weight: 700; color: var(--ink); } .fd-n small.v + small, .fd-n small.v { display: block; } .f-doce .em-q input { color: var(--ink); } .em-q input::placeholder { font-weight: 600; font-size: 14px; }
 .chips.pers svg { width: 15px; height: 15px; flex: none; margin-left: 4px; }
 @media (max-width: 480px) { .segs:has(> button:nth-child(4)) { overflow-x: auto; scrollbar-width: none; } .segs:has(> button:nth-child(4)) button { flex: 1 0 auto; padding: 10px 6px; font-size: 12.5px; } .segs:has(> button:nth-child(4)) i { display: none; } .em-q { width: 104px; } }
+
+/* Cor do desenho do item (forminha, fita, açúcar) */
+.cores-ic { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 14px; } .cores-ic button, .cores-ic label { width: 30px; height: 30px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); padding: 0; flex: none; }
+.cores-ic button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--rosa-ink); }
+.cores-ic label { position: relative; display: grid; place-items: center; cursor: pointer; background: var(--surface); } .cores-ic label svg { width: 15px; height: 15px; pointer-events: none; } .cores-ic input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.itens-grade > h3.secao { grid-column: 1 / -1; margin: 8px 0 0; }
